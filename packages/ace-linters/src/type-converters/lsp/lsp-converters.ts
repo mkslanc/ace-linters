@@ -107,29 +107,22 @@ export function toCompletion(item: CompletionItem) {
     let kind = itemKind ? Object.keys(CompletionItemKind)[Object.values(CompletionItemKind).indexOf(itemKind)] : undefined;
     let text = item.textEdit?.newText ?? item.insertText ?? item.label;
 
-    let filterText: string | undefined;
-
-    // filtering would happen on ace editor side
-    //TODO: if filtering and sorting are on server side, we should disable FilteredList in ace completer
-    if (item.filterText) {
+    // A text edit already specifies the exact replacement text and range.
+    if (item.filterText && !item.textEdit) {
         const firstWordMatch = item.filterText.match(/\w+/);
         const firstWord = firstWordMatch ? firstWordMatch[0] : null;
         if (firstWord) {
             const wordRegex = new RegExp(`\\b${firstWord}\\b`, 'i');
             if (!wordRegex.test(text)) {
                 text = `${item.filterText} ${text}`;
-                filterText = item.filterText;
             }
-        } else {
-            if (!text.includes(item.filterText)) {
-                text = `${item.filterText} ${text}`;
-                filterText = item.filterText;
-            }
+        } else if (!text.includes(item.filterText)) {
+            text = `${item.filterText} ${text}`;
         }
     }
-    
+
     let command = (item.command?.command == "editor.action.triggerSuggest") ? "startAutocomplete" : undefined;
-    let range = item.textEdit ? getTextEditRange(item.textEdit, filterText) : undefined;
+    let range = item.textEdit ? getTextEditRange(item.textEdit) : undefined;
     let completion = {
         meta: kind,
         caption: item.label,
@@ -267,13 +260,11 @@ export function toCompletionItem(completion: Ace.Completion): CompletionItem {
     return completionItem;
 }
 
-export function getTextEditRange(textEdit: TextEdit | InsertReplaceEdit, filterText?: string): AceRangeData {
-    const filterLength = filterText ? filterText.length : 0;
-    if ("insert" in textEdit && "replace" in textEdit) { //TODO: maybe we need to compensate here too
+export function getTextEditRange(textEdit: TextEdit | InsertReplaceEdit): AceRangeData {
+    if ("insert" in textEdit && "replace" in textEdit) {
         let mergedRanges = mergeRanges([toRange(textEdit.insert), toRange(textEdit.replace)]);
         return mergedRanges[0];
     } else {
-        textEdit.range.start.character -= filterLength;
         return toRange(textEdit.range);
     }
 }

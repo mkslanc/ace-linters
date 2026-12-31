@@ -166,6 +166,45 @@ describe('Converters from/to Language Server Protocol', () => {
         });
     });
 
+    describe('toCompletion', () => {
+        it('should preserve the replacement text and range when filterText is a partial tag', () => {
+            const textEdit = {
+                newText: '<iframe>',
+                range: {
+                    start: {line: 0, character: 5},
+                    end: {line: 0, character: 10}
+                }
+            };
+
+            const completion = Converter.toCompletion({label: 'iframe', filterText: '<ifra', textEdit});
+
+            expect(completion).to.deep.include({
+                value: '<iframe>',
+                range: new AceRange(0, 5, 0, 10)
+            });
+            expect(textEdit.range.start.character).to.equal(5);
+        });
+
+        it('should keep filterText out of an insert/replace snippet', () => {
+            const start = {line: 0, character: 0};
+            const completion = Converter.toCompletion({
+                label: 'console.log',
+                filterText: 'con',
+                insertTextFormat: InsertTextFormat.Snippet,
+                textEdit: {
+                    newText: 'console.log($1)',
+                    insert: {start, end: {line: 0, character: 3}},
+                    replace: {start, end: {line: 0, character: 7}}
+                }
+            });
+
+            expect(completion).to.deep.include({
+                snippet: 'console.log($1)',
+                range: new AceRange(0, 0, 0, 7)
+            });
+        });
+    });
+
     describe('toCompletions', () => {
         it('should convert a list of CompletionItem to Ace.Completion[]', () => {
             const completionItems: CompletionItem[] = [{
